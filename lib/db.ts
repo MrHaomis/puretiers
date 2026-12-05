@@ -1,4 +1,4 @@
-import { createClient, type Client } from '@libsql/client/web';
+import { createClient, type Client, type InValue } from '@libsql/client/web';
 import { TEST_PLAYERS } from './test-data';
 import type { PlayerWithTier, PlayerWithTiers, RankedRow } from './types';
 import { aggregateRows, type RawTierRow, type RankingFilter } from './rank';
@@ -104,7 +104,7 @@ function describeDbError(err: unknown): string {
   return String(err);
 }
 
-async function execRead(sql: string, args: unknown[] = []) {
+async function execRead(sql: string, args: InValue[] = []) {
   const clientUsed = getReadClient();
   try {
     return await clientUsed.execute({ sql, args });
@@ -131,7 +131,7 @@ async function execRead(sql: string, args: unknown[] = []) {
   }
 }
 
-async function execWriteBatch(statements: { sql: string; args: unknown[] }[]) {
+async function execWriteBatch(statements: { sql: string; args: InValue[] }[]) {
   const clientUsed = getWriteClient();
   try {
     return await clientUsed.batch(statements, 'write');

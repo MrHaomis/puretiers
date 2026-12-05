@@ -28,7 +28,7 @@ function fakeUuid(seed: number): string {
   return `${hex}-0000-4000-8000-${hex}0000`;
 }
 
-const RAW_PLAYERS: RawPlayer[] = [
+const RAW_PLAYERS: Omit<RawPlayer, 'uuid'>[] = [
   {
     username: 'VoidRipper',
     countryCode: 'DE',
