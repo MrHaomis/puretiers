@@ -445,6 +445,71 @@ export async function getPlayerProfile(username: string): Promise<PlayerWithTier
   };
 }
 
+/** Shape returned by the public /api/public/tiers endpoint — deliberately
+ *  slimmer than PlayerWithTiers (no overallPoints/rank/adminRole/testerKitSlugs)
+ *  since this is consumed by third parties (currently: the PureTiers
+ *  Minecraft mod) and should only ever expose what a profile page already
+ *  shows publicly: username, uuid, and ranked tiers per kit. */
+export interface PublicPlayerTiers {
+  username: string;
+  uuid: string | null;
+  /** kitSlug -> tier code, ranked tiers only (never Unranked/Retired/Tested). */
+  tiers: Record<string, string>;
+}
+
+/** Batched version of getPlayerProfile() for the public tier-lookup API.
+ *  Usernames that don't match any account (or match a deactivated one) are
+ *  simply left out of the result array — callers treat "missing" the same
+ *  as "unranked". Read-only (execRead / the read Turso client), same as
+ *  getPlayerProfile. Case-insensitive username matching, same as above. */
+export async function getPlayersTiersBatch(usernames: string[]): Promise<PublicPlayerTiers[]> {
+  if (usernames.length === 0) return [];
+
+  if (isTestMode()) {
+    return usernames
+      .map((u) => getTestPlayerProfile(u))
+      .filter((p) => p.uuid !== null || p.tiers.length > 0)
+      .map((p) => ({
+        username: p.username,
+        uuid: p.uuid,
+        tiers: Object.fromEntries(p.tiers.map((t) => [t.kitSlug, t.tier])),
+      }));
+  }
+
+  const namePlaceholders = usernames.map(() => '?').join(', ');
+  const accountsResult = await execRead(
+    `SELECT id, minecraft_username, minecraft_uuid, status FROM purepixz_accounts
+          WHERE minecraft_username COLLATE NOCASE IN (${namePlaceholders})`,
+    usernames,
+  );
+
+  const accounts = accountsResult.rows.filter((row) => row.status !== 'deactivated');
+  if (accounts.length === 0) return [];
+
+  const accountIds = accounts.map((row) => String(row.id));
+  const idPlaceholders = accountIds.map(() => '?').join(', ');
+  const tiersResult = await execRead(
+    `SELECT account_id, kit_slug, tier FROM puretiers_ranks
+          WHERE account_id IN (${idPlaceholders}) AND tier IN (${rankedTierSqlList()})`,
+    accountIds,
+  );
+
+  const tiersByAccount = new Map<string, Record<string, string>>();
+  for (const row of tiersResult.rows) {
+    const accountId = String(row.account_id);
+    const bucket = tiersByAccount.get(accountId) ?? {};
+    bucket[String(row.kit_slug)] = String(row.tier);
+    tiersByAccount.set(accountId, bucket);
+  }
+
+  return accounts.map((row) => ({
+    username: String(row.minecraft_username),
+    uuid: row.minecraft_uuid == null ? null : String(row.minecraft_uuid),
+    tiers: tiersByAccount.get(String(row.id)) ?? {},
+  }));
+}
+
+
 /** Every ranking row, across every kit and every player, completely
  *  unfiltered. Used once by the /tierlist page so all tab/kit/country/search
  *  interactions after that can be re-aggregated instantly on the client
