@@ -1,0 +1,57 @@
+import Link from 'next/link';
+import { getSession } from '@/lib/auth';
+import { logout } from '@/lib/auth-actions';
+import NavLink from './NavLink';
+import LogoMark from './LogoMark';
+import UserMenu from './UserMenu';
+
+export default function Navbar() {
+  const session = getSession();
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-white/5 bg-black/60 backdrop-blur-md">
+      <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-4 px-6 py-4">
+        {/* Grid (not flex+space-between) so the middle nav-links group sits on
+            the page's true center line regardless of how wide the logo vs.
+            the right-side controls are. */}
+        <Link href="/" className="flex items-center gap-2 justify-self-start">
+          <LogoMark />
+          <span className="whitespace-nowrap font-black uppercase tracking-tight text-lg">
+            Pure<span className="text-accent">Tiers</span>
+          </span>
+        </Link>
+
+        <nav className="hidden items-center gap-7 justify-self-center md:flex">
+          <NavLink href="/">Home</NavLink>
+          <NavLink href="/tierlist">Tier List</NavLink>
+          <NavLink href="/testers" prefetch={false}>
+            Request a Test
+          </NavLink>
+        </nav>
+
+        {session ? (
+          <div className="hidden items-center justify-self-end md:flex">
+            <UserMenu
+              displayName={session.displayName}
+              minecraftUsername={session.minecraftUsername}
+              logoutAction={logout}
+            />
+          </div>
+        ) : (
+          <div className="hidden justify-self-end md:flex">
+            <Link
+              href="/auth"
+              title="Login / Account"
+              className="flex h-[38px] w-[38px] items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-white/40 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:border-accent/35 hover:text-white/75"
+            >
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+            </Link>
+          </div>
+        )}
+      </div>
+    </header>
+  );
+}

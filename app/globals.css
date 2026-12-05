@@ -1,0 +1,174 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---------------------------------------------------------------------
+   Theme tokens. Light values live on :root (the default — no `dark`
+   class yet); `.dark` (toggled by ThemeToggle.tsx, set server-side by
+   app/layout.tsx reading the pt_theme cookie) overrides them with the
+   site's original dark palette. Every `bg-bg`, `bg-panel`, `text-fg`
+   Tailwind color in tailwind.config.ts reads these as `R G B` triples
+   (no commas, no rgb() wrapper) so Tailwind's `<alpha-value>` opacity
+   modifiers (text-fg/70, bg-fg/[0.04], ...) keep working correctly in
+   both themes.
+   --------------------------------------------------------------------- */
+:root {
+  --color-bg: 250 250 250;
+  --color-panel: 255 255 255;
+  --color-fg: 10 10 10;
+  color-scheme: light;
+}
+
+.dark {
+  --color-bg: 5 5 5;
+  --color-panel: 10 10 10;
+  --color-fg: 255 255 255;
+  color-scheme: dark;
+}
+
+/* Reserves the scrollbar's width on every page, even ones short enough not
+   to need it — without this, a taller page (scrollbar present) and a
+   shorter one (no scrollbar) end up with slightly different usable page
+   widths, which visibly shifts anything horizontally centered (nav links,
+   headline, CTA sections) left/right between pages. */
+html {
+  scrollbar-gutter: stable;
+}
+
+/* Default "zoomed in" look — visually identical to pressing Ctrl/Cmd +
+   once (everything, icons included, ~1.3x bigger), without touching a
+   single Tailwind size value throughout the app. `zoom` (unlike
+   `transform:scale`) actually reflows layout and doesn't create a new
+   containing block, so position:fixed elements (nav, ambient glows, the
+   explore pill) and media-query breakpoints keep behaving normally.
+   Scoped to >=761px — mobile layouts are tuned tight to small screens
+   already, so zooming those too starts overflowing the viewport. */
+@media (min-width: 761px) {
+  html {
+    zoom: 1.3;
+  }
+}
+
+/* Full-viewport sections (e.g. the homepage hero) need to measure "one
+   screen" in the same visual units the person actually sees. `zoom`
+   rescales rendered content but NOT vh/svh themselves, so a plain
+   `100svh` above ends up 1.3x the real viewport height once zoomed —
+   overflowing well past the fold and throwing off any vertical centering
+   inside it. Dividing by the same zoom factor here keeps it matching the
+   real, visible screen height at this breakpoint; below it (no zoom
+   applied) the plain 100svh is already correct. */
+.full-screen-section {
+  min-height: 100svh;
+}
+@media (min-width: 761px) {
+  .full-screen-section {
+    min-height: calc(100svh / 1.3);
+  }
+}
+
+html,
+body {
+  background: rgb(var(--color-bg));
+  color: rgb(var(--color-fg));
+}
+
+body {
+  min-height: 100vh;
+}
+
+::selection {
+  background: rgba(34, 197, 94, 0.35);
+  color: rgb(var(--color-fg));
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+}
+::-webkit-scrollbar-track {
+  background: rgb(var(--color-bg));
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--color-fg) / 0.15);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #22c55e;
+}
+
+@layer components {
+  /* Glassmorphism card used everywhere: tier-list rows, kit buttons, stat
+     tiles, the hero's top-players card. */
+  .glass-card {
+    @apply bg-fg/[0.04] border border-fg/10 backdrop-blur-sm rounded-2xl;
+  }
+
+  .glass-card-interactive {
+    @apply glass-card transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)];
+  }
+  .glass-card-interactive:hover {
+    @apply border-accent/40 -translate-y-1;
+    box-shadow: 0 0 24px rgba(34, 197, 94, 0.18), 0 20px 40px -24px rgba(0, 0, 0, 0.6);
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 font-semibold text-sm transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)];
+  }
+  .btn-primary {
+    @apply btn bg-accent text-black;
+  }
+  .btn-primary:hover {
+    @apply -translate-y-0.5;
+    box-shadow: 0 0 24px rgba(34, 197, 94, 0.45);
+    background-color: #4ade80;
+  }
+  .btn-outline {
+    @apply btn border border-fg/15 text-fg bg-fg/[0.02];
+  }
+  .btn-outline:hover {
+    @apply border-accent/50 -translate-y-0.5;
+    box-shadow: 0 0 20px rgba(34, 197, 94, 0.25);
+    background-color: rgba(34, 197, 94, 0.08);
+  }
+
+  .tier-badge {
+    @apply inline-flex items-center justify-center rounded-md border px-2 py-0.5 text-xs font-bold tracking-wide;
+  }
+
+  .nav-link {
+    @apply relative text-sm font-medium text-fg/70 transition-colors hover:text-fg;
+  }
+  /* Underline grows from the center outward (not left-to-right) whenever the
+     link is hovered or marked .active. */
+  .nav-link::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: -4px;
+    height: 2px;
+    width: 100%;
+    background: theme('colors.accent.DEFAULT');
+    transform: translateX(-50%) scaleX(0);
+    transform-origin: center;
+    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .nav-link:hover::after,
+  .nav-link.active::after {
+    transform: translateX(-50%) scaleX(1);
+  }
+
+  /* Hero's "top players" card — a subtle 3D tilt that relaxes on hover,
+     disabled below 1100px where the hero stacks into a single column. */
+  .top-card-tilt {
+    transform: rotateY(-20deg) rotateX(5deg);
+    transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .top-card-tilt:hover {
+    transform: rotateY(-6deg) rotateX(2deg);
+  }
+  @media (max-width: 1100px) {
+    .top-card-tilt {
+      transform: none;
+    }
+  }
+}

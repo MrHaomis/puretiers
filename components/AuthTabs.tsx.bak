@@ -1,0 +1,254 @@
+'use client';
+
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
+import { COUNTRY_OPTIONS } from '@/lib/countries';
+import { flagEmoji } from '@/lib/flags';
+
+type Tab = 'login' | 'register';
+
+const INPUT_CLASS =
+  'w-full rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-sm text-white placeholder:text-white/30 outline-none transition-colors focus:border-accent/50 focus:bg-white/[0.06]';
+
+async function postJson(url: string, body: unknown) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || 'Something went wrong. Please try again.');
+  }
+  return data;
+}
+
+export default function AuthTabs() {
+  const router = useRouter();
+  const [tab, setTab] = useState<Tab>('login');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Login fields
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+
+  // Register fields
+  const [email, setEmail] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [minecraftUsername, setMinecraftUsername] = useState('');
+  const [countryCode, setCountryCode] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+
+  function switchTab(next: Tab) {
+    setTab(next);
+    setError(null);
+  }
+
+  async function onLogin(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    try {
+      await postJson('/api/auth/login', { email: loginEmail, password: loginPassword });
+      router.push('/');
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Login failed.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function onRegister(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await postJson('/api/auth/register', {
+        email,
+        displayName,
+        minecraftUsername: minecraftUsername || null,
+        countryCode: countryCode || null,
+        password,
+        confirmPassword,
+      });
+      router.push('/');
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Registration failed.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="glass-card mx-auto w-full max-w-md p-2 shadow-2xl">
+      {/* ---------- Tab toggle ---------- */}
+      <div className="flex gap-1 p-1.5">
+        <button
+          type="button"
+          onClick={() => switchTab('login')}
+          className={`flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            tab === 'login' ? 'bg-accent/15 text-accent shadow-glow-sm' : 'text-white/50 hover:bg-white/5 hover:text-white'
+          }`}
+        >
+          Login
+        </button>
+        <button
+          type="button"
+          onClick={() => switchTab('register')}
+          className={`flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            tab === 'register' ? 'bg-accent/15 text-accent shadow-glow-sm' : 'text-white/50 hover:bg-white/5 hover:text-white'
+          }`}
+        >
+          Create Account
+        </button>
+      </div>
+
+      <div className="px-6 pb-8 pt-4 sm:px-8">
+        <h1 className="mb-1 text-center text-2xl font-black uppercase tracking-tight">
+          {tab === 'login' ? 'Welcome back' : 'Join PurePixz'}
+        </h1>
+        <p className="mb-6 text-center text-sm text-white/50">
+          {tab === 'login' ? 'Sign in to your PurePixz account.' : 'One account for PureTiers, Cosmetics, and more.'}
+        </p>
+
+        {error && (
+          <div className="mb-5 rounded-xl border border-red-400/30 bg-red-400/10 px-4 py-3 text-sm text-red-300">
+            {error}
+          </div>
+        )}
+
+        {tab === 'login' ? (
+          <form onSubmit={onLogin} className="flex flex-col gap-4">
+            <Field label="Email">
+              <input
+                type="email"
+                required
+                autoComplete="email"
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                className={INPUT_CLASS}
+                placeholder="you@example.com"
+              />
+            </Field>
+            <Field label="Password">
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                className={INPUT_CLASS}
+                placeholder="••••••••"
+              />
+            </Field>
+            <button type="submit" disabled={loading} className="btn-primary mt-2 w-full disabled:opacity-50">
+              {loading ? 'Signing in…' : 'Login'}
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={onRegister} className="flex flex-col gap-4">
+            <Field label="Email">
+              <input
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className={INPUT_CLASS}
+                placeholder="you@example.com"
+              />
+            </Field>
+            <Field label="Display Name">
+              <input
+                type="text"
+                required
+                minLength={2}
+                maxLength={32}
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                className={INPUT_CLASS}
+                placeholder="How others see you"
+              />
+            </Field>
+            <Field label="Minecraft Username" hint="optional — links your PureTiers profile">
+              <input
+                type="text"
+                value={minecraftUsername}
+                onChange={(e) => setMinecraftUsername(e.target.value)}
+                className={INPUT_CLASS}
+                placeholder="e.g. Notch"
+              />
+            </Field>
+            <Field label="Country" hint="optional">
+              <select
+                value={countryCode}
+                onChange={(e) => setCountryCode(e.target.value)}
+                className={`${INPUT_CLASS} appearance-none`}
+              >
+                <option value="" className="bg-panel">
+                  Select a country…
+                </option>
+                {COUNTRY_OPTIONS.map((c) => (
+                  <option key={c.code} value={c.code} className="bg-panel">
+                    {flagEmoji(c.code)} {c.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Password">
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className={INPUT_CLASS}
+                  placeholder="••••••••"
+                />
+              </Field>
+              <Field label="Confirm Password">
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className={INPUT_CLASS}
+                  placeholder="••••••••"
+                />
+              </Field>
+            </div>
+            <button type="submit" disabled={loading} className="btn-primary mt-2 w-full disabled:opacity-50">
+              {loading ? 'Creating account…' : 'Create PurePixz Account'}
+            </button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 flex items-baseline justify-between text-xs font-bold uppercase tracking-wide text-white/40">
+        {label}
+        {hint && <span className="text-[10px] font-medium normal-case text-white/25">{hint}</span>}
+      </span>
+      {children}
+    </label>
+  );
+}
