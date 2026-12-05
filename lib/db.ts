@@ -1,4 +1,4 @@
-import { createClient, type Client } from '@libsql/client';
+import { createClient, type Client } from '@libsql/client/web';
 import { TEST_PLAYERS } from './test-data';
 import type { PlayerWithTier, PlayerWithTiers, RankedRow } from './types';
 import { aggregateRows, type RawTierRow, type RankingFilter } from './rank';
