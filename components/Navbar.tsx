@@ -38,6 +38,8 @@ export default function Navbar() {
           <NavLink href="/testers" prefetch={false}>
             {t('nav.requestTest')}
           </NavLink>
+          <NavLink href="/mod">{t('nav.mod')}</NavLink>
+          <NavLink href="/issues">{t('nav.issues')}</NavLink>
         </nav>
 
         <div className="flex items-center gap-2 justify-self-end">

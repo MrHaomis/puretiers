@@ -598,6 +598,37 @@ export async function getTesters(): Promise<TesterRecord[]> {
 }
 
 // ---------------------------------------------------------------------------
+// Issue reports — written from the /issues page's form (and, indirectly,
+// from the Minecraft mod's "Report an issue" button, which just opens
+// that page in the player's browser; the mod itself never talks to this
+// database directly).
+// ---------------------------------------------------------------------------
+
+export interface IssueReportInput {
+  /** Set when the reporter is signed in; null for an anonymous report. */
+  accountId: string | null;
+  /** Free-text "who should we contact" fallback, only used when
+   *  accountId is null (an anonymous visitor typed this in themselves —
+   *  e.g. a Discord or Minecraft username — it's never verified). */
+  reporterName: string | null;
+  title: string;
+  description: string;
+}
+
+export async function createIssueReport(input: IssueReportInput): Promise<void> {
+  if (isTestMode()) {
+    throw new Error('Issue reports require Turso to be configured — set USE_TEST_DATA=false and fill in the TURSO_* variables in .env.local.');
+  }
+  await execWriteBatch([
+    {
+      sql: `INSERT INTO puretiers_issue_reports (account_id, reporter_name, title, description)
+            VALUES (?, ?, ?, ?)`,
+      args: [input.accountId, input.reporterName, input.title, input.description],
+    },
+  ]);
+}
+
+// ---------------------------------------------------------------------------
 // Auth-only helpers — used exclusively by the protected
 // /api/auth/register and /api/auth/login route handlers. Never imported
 // from a client component or a public page.

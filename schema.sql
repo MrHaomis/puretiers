@@ -189,6 +189,28 @@ CREATE INDEX IF NOT EXISTS idx_testers_account_id ON puretiers_testers(account_i
 CREATE INDEX IF NOT EXISTS idx_testers_kit_slug    ON puretiers_testers(kit_slug);
 
 -- ---------------------------------------------------------------------
+-- 6. puretiers_issue_reports
+--    Bug reports submitted from the /issues page (and, indirectly, from
+--    the "Report an issue" button in the Minecraft mod's settings
+--    screen, which just opens that page in the player's browser).
+--    account_id is nullable — an anonymous visitor can still report a
+--    bug, with reporter_name as a free-text "who should we contact"
+--    fallback instead of a real account link.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS puretiers_issue_reports (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  account_id    TEXT REFERENCES purepixz_accounts(id) ON DELETE SET NULL,
+  reporter_name TEXT,
+  title         TEXT NOT NULL,
+  description   TEXT NOT NULL,
+  status        TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'in_progress', 'resolved', 'wont_fix')),
+  created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_issue_reports_status     ON puretiers_issue_reports(status);
+CREATE INDEX IF NOT EXISTS idx_issue_reports_created_at ON puretiers_issue_reports(created_at DESC);
+
+-- ---------------------------------------------------------------------
 -- Optional view: a user's full profile in one row-set (LEFT JOINs so a
 -- user with no ranks/cosmetics yet still appears).
 -- ---------------------------------------------------------------------
